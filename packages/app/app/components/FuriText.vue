@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { OkuriganaReader } from '@furifont/helper-web'
+import { APART } from '@furifont/helper-web'
 
 const { family = FAMILIES[0]!.family, vertical = false, ruby = true, size = 32, weight = 400, okurigana, editable = true } = defineProps<{
   family?: string
@@ -99,7 +100,8 @@ function draw(node: HTMLElement, value: string, force = false): void {
     const span = document.createElement('span')
     span.textContent = value.slice(match.at, match.at + match.length)
     span.dataset.salt = String(match.salt)
-    span.style.fontFeatureSettings = `"salt" ${match.salt}`
+    // A kanji split off its neighbour must not share its features, or the two are shaped as one run again.
+    span.style.fontFeatureSettings = match.apart ? `"salt" ${match.salt}, ${APART}` : `"salt" ${match.salt}`
     parts.push(span)
     at = match.at + match.length
   }

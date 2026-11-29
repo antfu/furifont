@@ -1,6 +1,6 @@
 export { loadFurifont } from './load'
 export type { FontSource } from './load'
-export { createOkuriganaReader, loadOkuriganaReader } from './okurigana'
+export { APART, createOkuriganaReader, loadOkuriganaReader } from './okurigana'
 export type { Okurigana, OkuriganaReader, OkuriganaTables } from './okurigana'
 export { showPanel } from './panel'
 export type { Panel, PanelLabels, PanelOptions, PanelState, SiteMode } from './panel'

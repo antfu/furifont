@@ -4,6 +4,7 @@ import type { Buffer } from 'node:buffer'
 import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { VERSION_PROBE } from '@furifont/core'
+import { APART } from '@furifont/helper-web'
 import { expect, test } from '@playwright/test'
 import { TEST_FONT, TEST_OTF, TEST_READINGS, TEST_ROMAJI_FONT, TEST_VARIABLE_FONT, TEST_VERTICAL_FONT, TEST_VERTICAL_ROMAJI_FONT, TEST_VERTICAL_VARIABLE_FONT, WOFF2_PAGE } from './setup'
 
@@ -105,6 +106,24 @@ test('picks the reading of a word with salt on a span around its kanji, and leav
   // WebKit draws a word's selector as the first kanji's own reading: the selector is what is wrong there, not salt.
   if (browserName !== 'webkit')
     expect(await shot(page, '#salt')).toEqual(await shot(page, '#selector'))
+})
+
+test('reads two kanji in neighbouring spans each on its own, when their features differ', async ({ page, browserName }) => {
+  // A pair can split a run into words, a span each, and both may take the same salt: without APART, Chromium and Firefox shape the two spans as the word 今日.
+  const { kanji, words } = JSON.parse(await readFile(TEST_READINGS, 'utf8')) as { kanji: Record<string, string[]>, words: Record<string, string[]> }
+  expect(Math.min(kanji['今']!.length, kanji['日']!.length, words['今日']!.length)).toBeGreaterThan(1)
+  const on = `font-feature-settings:'salt' 2`
+  const alone = 'display:inline-block'
+  await show(page, `
+    <p id="split"><span style="${on}">今</span><span style="${on},${APART.replaceAll('"', '\'')}">日</span>は</p>
+    <p id="alone"><span style="${alone};${on}">今</span><span style="${alone};${on}">日</span>は</p>
+    <p id="same"><span style="${on}">今</span><span style="${on}">日</span>は</p>
+    <p id="word"><span style="${on}">今日</span>は</p>`)
+  expect(await shot(page, '#split')).toEqual(await shot(page, '#alone'))
+  expect(await shot(page, '#split')).not.toEqual(await shot(page, '#word'))
+  // WebKit shapes every span on its own; the others join spans whose features are the same.
+  if (browserName !== 'webkit')
+    expect(await shot(page, '#same')).toEqual(await shot(page, '#word'))
 })
 
 test('draws a variable font\'s ruby at the weight of the text, inside its line', async ({ page }) => {

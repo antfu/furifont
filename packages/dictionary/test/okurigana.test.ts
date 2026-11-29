@@ -1,5 +1,6 @@
 import { readFile } from 'node:fs/promises'
 import { describe, expect, it } from 'vitest'
+import { parsePair } from '../scripts/raw'
 import { formatPacked, packOkurigana, prunePairs, unpackOkurigana } from '../src/okurigana'
 
 describe('packOkurigana', () => {
@@ -37,6 +38,20 @@ describe('prunePairs', () => {
   })
 })
 
+describe('parsePair', () => {
+  it('reads a curated pair as its key and reading, or as left to the font', () => {
+    expect(parsePair('上[うえ]に')).toEqual(['上に', 'うえ'])
+    expect(parsePair('有[あり]難[がた]い')).toEqual(['有難い', 'ありがた'])
+    expect(parsePair('上が')).toEqual(['上が', null])
+    expect(parsePair('今日[きょう]')).toBeUndefined()
+  })
+
+  it('keeps the space that splits a run into words in the reading, not in the key', () => {
+    expect(parsePair('先[さき] 生[い]きのこる')).toEqual(['先生きのこる', 'さき い'])
+    expect(parsePair('先[さき] 生[い] きのこる')).toBeUndefined()
+  })
+})
+
 describe('the compiled pairs', async () => {
   const read = async (dir: string): Promise<Map<string, string | null>> => new Map(unpackOkurigana(JSON.parse(await readFile(new URL(`../${dir}/okurigana.json`, import.meta.url), 'utf8'))))
   const [raw, data] = await Promise.all([read('raw'), read('data')])
@@ -51,6 +66,12 @@ describe('the compiled pairs', async () => {
     expect(data.get('行い')).toBe('おこな')
     expect(data.get('下りた')).toBe('お')
     expect(data.get('美味し')).toBe('おい')
+  })
+
+  it('read a run that its okurigana split into words one kanji at a time', () => {
+    // この先生きのこる is この先 and 生き残る; 先生 before any other kana stays せんせい, the font's own.
+    expect(data.get('先生きのこる')).toBe('さき い')
+    expect([...data.keys()].filter(key => key.startsWith('先生')).every(key => key.startsWith('先生きのこ'))).toBe(true)
   })
 
   it('leave out the pairs a page gains nothing from', () => {
