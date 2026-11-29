@@ -1,7 +1,9 @@
 // Curated okurigana pairs: a run of kanji with the kana after it, read as one
 // word. A pair here replaces the generated pair of raw/okurigana.json with the
 // same key. `上[うえ]に` reads 上 as うえ before に; `上が`, with no reading, leaves
-// it to the font. Add entries with `pnpm dict:override`.
+// it to the font. A space splits a run that is two words, of one kanji each:
+// `先[さき] 生[い]きのこる` reads 先 and 生 as they read alone before きのこる.
+// Add entries with `pnpm dict:override`.
 [
   // 上に is うえに; the pairs hold only 上から, 上では and 上は for うえ.
   "上[うえ]に",
@@ -71,5 +73,17 @@
   "一[いち]ノ",
   // 出し is だし (中出し, 見出し).
   // reported by anonymous 3dc91006-5d7a-451f-a9b5-2786260dbbf0
-  "出[だ]し"
+  "出[だ]し",
+  // この先生きのこる is この先 and 生き残る; 先生 never comes before these kana.
+  "先[さき] 生[い]きのこる",
+  // この先生きのこる is この先 and 生き残る; 先生 never comes before these kana.
+  "先[さき] 生[い]きのこり",
+  // この先生きのこる is この先 and 生き残る; 先生 never comes before these kana.
+  "先[さき] 生[い]きのこっ",
+  // この先生きのこる is この先 and 生き残る; 先生 never comes before these kana.
+  "先[さき] 生[い]きのこら",
+  // この先生きのこる is この先 and 生き残る; 先生 never comes before these kana.
+  "先[さき] 生[い]きのこれ",
+  // この先生きのこる is この先 and 生き残る; 先生 never comes before these kana.
+  "先[さき] 生[い]きのころ"
 ]

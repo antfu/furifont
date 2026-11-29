@@ -4,7 +4,7 @@ import type { Okurigana, OkuriganaReader } from './okurigana'
 import type { Toast } from './toast'
 import type { Update } from './version'
 import { loadFurifont } from './load'
-import { loadOkuriganaReader } from './okurigana'
+import { APART, loadOkuriganaReader } from './okurigana'
 import { familyName, isMonospace, JAPANESE, parseFontStack } from './stack'
 import { downloadLink, showToast } from './toast'
 import { showUpdates } from './version'
@@ -112,8 +112,8 @@ function install(family: string): State {
     sheet,
     family,
     restyle: (): void => {
-      // `salt` n is the nth reading: the font counts up to 15 of them.
-      const salts = Array.from({ length: 15 }, (_, i) => `[data-furifont-salt="${i + 1}"]{font-feature-settings:"salt" ${i + 1}!important}`).join('')
+      // `salt` n is the nth reading: the font counts up to 15 of them. A kanji split off its neighbour must not share its features.
+      const salts = Array.from({ length: 15 }, (_, i) => `[data-furifont-salt="${i + 1}"]{font-feature-settings:"salt" ${i + 1}!important}[data-furifont-salt="${i + 1}"][data-furifont-apart]{font-feature-settings:"salt" ${i + 1},${APART}!important}`).join('')
       const fonts = stacks.map((stack, i) => `[data-furifont="${i}"]{font-family:"${state.family}",${stack}!important}`).join('')
       // Ruby needs a line height of about 1.6. Text the page already sets in ruby gets the plain kanji of `ss01`.
       sheet.replaceSync(`${fonts}[data-furifont-tight]{line-height:normal!important}ruby,ruby *{font-feature-settings:"ss01"!important}${salts}`)
@@ -156,7 +156,7 @@ function install(family: string): State {
     const texts = textsIn(roots).filter(text => /\p{sc=Han}\p{sc=Hiragana}/u.test(text.nodeValue ?? '') && !text.parentElement!.closest('script,style,textarea,noscript,ruby,[contenteditable]:not([contenteditable=false]),[data-furifont-reading]'))
     for (const text of texts) {
       // From the end, so the offsets before stay true.
-      for (const { at, length, reading, salt } of reader.find(text.nodeValue ?? '').reverse()) {
+      for (const { at, length, reading, salt, apart } of reader.find(text.nodeValue ?? '').reverse()) {
         const run = at ? text.splitText(at) : text
         if (at)
           pieces.add(run)
@@ -165,6 +165,7 @@ function install(family: string): State {
         const span = document.createElement('span')
         span.dataset.furifontReading = reading
         span.dataset.furifontSalt = String(salt)
+        span.toggleAttribute('data-furifont-apart', apart === true)
         run.replaceWith(span)
         span.append(run)
       }

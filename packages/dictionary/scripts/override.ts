@@ -10,6 +10,7 @@ import type { Dataset } from './raw.ts'
  *
  *   node scripts/override.ts '今日[きょう]' --reason "Not きょう in a date." [--by <name>] [--report <id>] [--source <dataset>]
  *   node scripts/override.ts 月 --reason "つき in a poem, がつ in a date."
+ *   node scripts/override.ts '先[さき] 生[い]きのこる' --reason "この先 and 生き残る, not 先生."
  *   node scripts/override.ts '今日[きょう]' --source jlpt --level 5 --reason "..."
  *
  * Quote the notation: a shell reads `[...]` as a glob. `--by` and `--report`
@@ -51,6 +52,9 @@ if (args.report && !args.by)
 
 // An entry with kana after its kanji is an okurigana pair: `上[うえ]に`, or `上が` to leave it to the font.
 const pair = parsePair(entry)
+// A space splits the run into words, and the font can only show words of one kanji apart: `先[さき] 生[い]きのこる`.
+if (pair?.[1]?.includes(' ') && pair[1].split(' ').length !== [.../^\p{sc=Han}+/u.exec(pair[0])![0]].length)
+  fail(`"${entry}" splits its run into words of several kanji: each word of a split is one kanji, as in 先[さき] 生[い]きのこる.`)
 const bare = !entry.includes('[')
 const form = pair
   ? pair[0]

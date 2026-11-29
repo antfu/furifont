@@ -106,7 +106,7 @@ else {
     ...(bare ? ['  bare form: kept bare on purpose when alone in a run'] : []),
   ].join('\n')).join('\n\n')}\n${okurigana.length
     ? `\n${okurigana.map(({ word, run, after, okurigana: kana, reading }) => `${word}: okurigana pairs ${kana
-      ? reading ? `read ${run}[${reading}] before ${kana}` : `hold ${run}${kana} as ambiguous: the font decides`
+      ? reading ? `read ${reading.includes(' ') ? reading.split(' ').map((word, i) => `${[...run][i]}[${word}]`).join(' ') : `${run}[${reading}]`} before ${kana}` : `hold ${run}${kana} as ambiguous: the font decides`
       : `have no key for ${run} before ${after}: the font decides`}`).join('\n')}\n`
     : ''}`)
 }

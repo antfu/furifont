@@ -97,7 +97,7 @@ const { ivs } = createFontPlanner(dictionary)(resolveOptions(), fullCoverage(dic
 const reader = createOkuriganaReader({ pairs: {}, readings: ivs.kanji, words: ivs.words, lone: ivs.lone })
 // A curated pair replaces the generated one of its key.
 const pairs = [...new Map([...unpackOkurigana(packed), ...await readPairOverrides()])]
-const okurigana = prunePairs(pairs, (run, reading) => reader.saltOf(run, reading) > 0)
+const okurigana = prunePairs(pairs, (run, reading) => reader.saltOf(run, reading) > 0 || reader.splitOf(run, reading).length > 0)
 
 await mkdir(DATA, { recursive: true })
 await writeFile(new URL('dictionary.json', DATA), formatDictionary(dictionary))

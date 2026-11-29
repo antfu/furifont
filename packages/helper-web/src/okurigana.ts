@@ -1,6 +1,9 @@
 /** What the page reads okurigana pairs from: the packed pairs, and the font's reading lists (`.ivs.json`). */
 export interface OkuriganaTables {
-  /** By run of kanji, then by reading: `{ 来: { こ: ['ない'], '': ['に'] } }`, where `''` holds the okurigana that read two ways. */
+  /**
+   * By run of kanji, then by reading: `{ 来: { こ: ['ない'], '': ['に'] } }`, where `''` holds the okurigana that read two ways.
+   * A reading with spaces splits the run into words of one kanji each: `{ 先生: { 'さき い': ['きのこる'] } }`.
+   */
   pairs: Record<string, Record<string, string[]>>
   /** A kanji to its readings, in the order `salt` counts them. */
   readings: Record<string, string[]>
@@ -16,17 +19,28 @@ interface OkuriganaMatch {
   length: number
   reading: string
   salt: number
+  /**
+   * On every other kanji of a run that is split into words. Chromium and Firefox shape neighbouring spans
+   * as one run when their features are the same, so its span needs `APART` after its `salt` to differ.
+   */
+  apart?: true
 }
+
+/** A feature setting that changes nothing, `rclt` being on anyway, but makes a span's features differ from its neighbour's. */
+export const APART = '"rclt" 1'
 
 export interface OkuriganaReader {
   find: (value: string) => OkuriganaMatch[]
   /** The `salt` value of a run of kanji read as `reading`, or 0 when the font cannot show it or already does. */
   saltOf: (run: string, reading: string) => number
+  /** The `salt` value of each kanji of a run that `reading` splits into words (さき い for 先生), or none when the font cannot show them all. */
+  splitOf: (run: string, reading: string) => number[]
 }
 
 /**
  * Reads runs of kanji in a text by the okurigana after them: 来 is こ in 来ない
- * and き in 来ます, 一人 is ひとり in 一人も.
+ * and き in 来ます, 一人 is ひとり in 一人も. A run the okurigana show to be two
+ * words is read a kanji at a time: 先生 is さき and い in この先生きのこる.
  */
 export function createOkuriganaReader(tables: OkuriganaTables): OkuriganaReader {
   // The okurigana of each run met so far, by okurigana: inverting the whole file would cost more than pages need.
@@ -56,23 +70,43 @@ export function createOkuriganaReader(tables: OkuriganaTables): OkuriganaReader 
     return index >= (word ? 1 : 0) && index < 15 && tables.lone[run] !== reading ? index + 1 : 0
   }
 
-  /** The runs of kanji in `value` the pairs can read: the longest pair the text starts with decides, and a null one leaves the run bare. */
+  const splitOf = (run: string, reading: string): number[] => {
+    const kanji = [...run]
+    const words = reading.split(' ')
+    // One kanji per word: each then reads as it does alone, by its own list.
+    const salts = words.length > 1 && words.length === kanji.length ? words.map((word, i) => (tables.readings[kanji[i]!]?.indexOf(word) ?? -1) + 1) : []
+    return salts.every(salt => salt > 0 && salt <= 15) ? salts : []
+  }
+
+  /**
+   * The runs of kanji in `value` the pairs can read: the longest pair the text starts with decides, and a null one leaves the run bare.
+   * A pair that splits its run gives a match for each kanji: in spans of their own they are shaped apart, and no word rule joins them.
+   */
   const find = (value: string): OkuriganaMatch[] => {
-    const found = []
+    const found: OkuriganaMatch[] = []
     for (const { 0: run, index: at } of value.matchAll(RUN)) {
       const okurigana = okuriganaOf(run)
       const after = value.slice(at + run.length, at + run.length + (okurigana?.longest ?? 0))
       let reading: string | null | undefined
       for (let kept = after.length; kept > 0 && reading === undefined; kept--)
         reading = okurigana?.reading.get(after.slice(0, kept))
-      const salt = reading ? saltOf(run, reading) : 0
-      if (reading && salt)
+      if (!reading)
+        continue
+      const salt = saltOf(run, reading)
+      if (salt)
         found.push({ at, length: run.length, reading, salt })
+      const kanji = [...run]
+      const words = reading.split(' ')
+      let start = at
+      for (const [i, part] of splitOf(run, reading).entries()) {
+        found.push({ at: start, length: kanji[i]!.length, reading: words[i]!, salt: part, ...(i % 2 && { apart: true as const }) })
+        start += kanji[i]!.length
+      }
     }
     return found
   }
 
-  return { find, saltOf }
+  return { find, saltOf, splitOf }
 }
 
 /**

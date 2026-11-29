@@ -74,17 +74,19 @@ async function readOverrides(name: Dataset | 'okurigana'): Promise<Override[]> {
   return v.parse(OverridesSchema, JSON.parse(stripJsonc(text)))
 }
 
-const PAIR = /^((?:\p{sc=Han}+\[[^\]]+\])+)([^\p{sc=Han}[\]].*)$/u
+const PAIR = /^(\p{sc=Han}+\[[^\]]+\](?: ?\p{sc=Han}+\[[^\]]+\])*)([^\p{sc=Han}[\]\s].*)$/u
 const BARE_PAIR = /^\p{sc=Han}+[^\p{sc=Han}[\]].*$/u
 
 /**
  * An okurigana override as a pair: `上[うえ]に` reads 上 as うえ before に, and `上が`,
  * with no reading, leaves it to the font. The key is the kanji and the kana, as in raw/okurigana.json.
+ * A space between the kanji splits the run into words, and stays in the reading:
+ * `先[さき] 生[い]きのこる` is the key 先生きのこる, read さき い.
  */
 export function parsePair(entry: string): [key: string, reading: string | null] | undefined {
   const pinned = PAIR.exec(entry)
   if (pinned)
-    return [pinned[1]!.replace(/\[[^\]]*\]/g, '') + pinned[2], [...pinned[1]!.matchAll(/\[([^\]]+)\]/g)].map(m => m[1]).join('')]
+    return [pinned[1]!.replace(/\[[^\]]*\]| /g, '') + pinned[2], pinned[1]!.split(' ').map(word => [...word.matchAll(/\[([^\]]+)\]/g)].map(m => m[1]).join('')).join(' ')]
   const bare = BARE_PAIR.exec(entry)
   return bare ? [bare[0], null] : undefined
 }

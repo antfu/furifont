@@ -236,7 +236,7 @@ Each carries its own version. Once Furifont is on, the bookmarklet on each click
 
 A font cannot read verbs, because their okurigana is in another run. 来 is こ in 来ない and き in 来ます. The text itself can carry that reading as a selector, and a table of **pairs** decides it: a run of kanji with the kana after it, read as one word. `@furifont/dictionary/okurigana` exports the table.
 
-Writing a selector would change the text, so the bookmarklet and the userscript use [`salt`](#salt) instead. They wrap a whole run of kanji in a span, `<span data-furifont-salt="5">来</span>ない` or `<span data-furifont-salt="2">一人</span>も`, which a rule in the page's adopted stylesheet turns into `font-feature-settings: "salt" 5`. The text nodes keep their characters. A run is read only whole, from its first kanji to the hiragana after it: a pair of 一人 does not apply inside 毎日一人も.
+Writing a selector would change the text, so the bookmarklet and the userscript use [`salt`](#salt) instead. They wrap a whole run of kanji in a span, `<span data-furifont-salt="5">来</span>ない` or `<span data-furifont-salt="2">一人</span>も`, which a rule in the page's adopted stylesheet turns into `font-feature-settings: "salt" 5`. The text nodes keep their characters. A run is read only whole, from its first kanji to the hiragana after it: a pair of 一人 does not apply inside 毎日一人も. A [split run](#split-runs) takes a span for each kanji instead.
 
 The reading logic is one function, `createOkuriganaReader` in `@furifont/helper-web`, which the bookmarklet and the userscript inline with the rest of that package and the demo's playground imports. The playground draws the same spans in its editable text, after a pause in typing and not during IME composition, and keeps the caret and the undo history when nothing changes. It needs JavaScript, and that is a browser limit: a browser shapes each script on its own, so no font can see the kana after a kanji.
 
@@ -251,6 +251,14 @@ The site serves `data/okurigana.json` as it is: `dict:update` writes the pairs p
 5. **Use.** The dictionary's build keeps only the pairs a page can act on with the default font: a reading that is no selector of the run, or that the run shows anyway, reads as null, and a key that reads as the shorter key it extends is dropped. About 16,500 pairs remain (200 KB, 40 KB gzipped).
 
 The longest pair a run of kanji in a text starts with decides its reading.
+
+### Split runs
+
+Two words can meet in one run of kanji: この先生きのこる is この先 and 生き残る, but the font is shown 先生 and reads せんせい. Only the kana after the run can tell, so a curated pair says it: `先[さき] 生[い]きのこる`, with a space between the words, is the key 先生きのこる read `さき い`. The page then wraps each kanji in a span of its own, with the `salt` of its reading in the kanji's own list, and the font reads each as it does alone. Each word of a split is one kanji, and none of it applies when the font lacks one of the readings.
+
+Chromium and Firefox shape neighbouring spans as one run when their `font-feature-settings` are the same, which would make 先生 a word again whenever both kanji take the same `salt`. So every other span of a split also sets `"rclt" 1` (`APART` in `@furifont/helper-web`), which changes nothing but the comparison.
+
+No rule finds these runs. In Tatoeba's sentences, a run that is a word in the dictionary, before kana that a pair of its last kanji reads, is that word 12,940 times and two words 147 times. So the splits are curated, one phrase at a time, like the defaults.
 
 ## Metrics
 
@@ -348,6 +356,7 @@ On the static demo site the studio page finds no server and explains how to star
   - furigana differs from `ss01`;
   - a suffix gets furigana at the end of a run, and a prefix-heavy one stays bare inside a run;
   - VS243 differs from the default, and VS241 matches plain text;
+  - two kanji in neighbouring spans are each read alone when their features differ;
   - selection returns the source text;
   - furigana is not clipped at `line-height: normal`;
   - wrapped lines do not overlap;
@@ -395,6 +404,7 @@ The site's pages, the bookmarklet and the userscript ask for `/fonts/<file>?v=<v
 - Inflected forms of verbs with ambiguous kanji (書く, 行く, 来ない) stay bare, because their okurigana is in another run. Selectors can add their furigana, and so can `salt` on a span: the bookmarklet and the userscript do.
 - A page that renders its own text nodes (a framework updating text in place) can overwrite or duplicate what the span wrapper split. A reader can turn the wrapper off.
 - An okurigana pair has no context beyond its own kana: 行った stays ambiguous, and a noun written as kanji and kana wins over a verb's stem (降り is ふり, also in 降り口).
+- Two words that meet in one run of kanji are read as the longest word they spell: 今生きている shows 今生 こんじょう. Only the [split runs](#split-runs) curated by hand are read apart, and only where the okurigana pairs are.
 - A rare word that no common word covers, but that is spelled like a place, is read as the place.
 - A compound missing from the dictionary is read through the words it contains, longest first.
 - CoreText and DirectWrite are untested. Both support `cmap` format 14 and `rclt`, but their script itemization may differ from the browsers tested here.
